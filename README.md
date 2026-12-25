@@ -9,7 +9,6 @@
 ![Sampler](https://img.shields.io/badge/Sampler-NUTS%20(HMC)-orange)
 ![Data](https://img.shields.io/badge/Data-PPMI-green)
 ![Convergence](https://img.shields.io/badge/R--hat-%E2%89%A4%201.01-brightgreen)
-![Paper](https://img.shields.io/badge/Paper-Interspeech%20template-lightgrey)
 
 *Ricardo Vidal Cuadrado · Universidad San Pablo CEU, Madrid, Spain*
 

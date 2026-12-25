@@ -1,11 +1,11 @@
 <div align="center">
 
-# 🧠 Longitudinal Modeling of Motor Progression in Parkinson's Disease and Serum NfL Using Bayesian Multilevel Models
+# 🧠 Longitudinal Modeling of Motor Progression in Parkinson's Disease Using Baseline Serum NfL and Bayesian Multilevel Models
 
-**Does baseline serum neurofilament light chain (NfL) predict how fast motor symptoms worsen in Parkinson's disease?**
+**Is baseline serum neurofilament light chain (NfL) associated with faster motor progression in Parkinson's disease?**
 
-![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
-![PyMC](https://img.shields.io/badge/PyMC-Bayesian%20Modeling-blue)
+![Python](https://img.shields.io/badge/Python-3.13.14-3776AB?logo=python&logoColor=white)
+![PyMC](https://img.shields.io/badge/PyMC-6.0.1-blue)
 ![Sampler](https://img.shields.io/badge/Sampler-NUTS%20(HMC)-orange)
 ![Data](https://img.shields.io/badge/Data-PPMI-green)
 ![Convergence](https://img.shields.io/badge/R--hat-%E2%89%A4%201.01-brightgreen)
@@ -19,40 +19,40 @@
 
 ## 📑 Table of Contents
 
-1. [TL ; DR](#-tldr)
-2. [Background](#-background)
-3. [Data](#-data)
-4. [Model](#-model)
-5. [Sampling Setup](#-sampling-setup)
-6. [Results](#-results)
-7. [Interpretation](#-interpretation)
-8. [Reproducibility](#-reproducibility)
-9. [Limitations](#-limitations)
-10. [Citation](#-citation)
-11. [Acknowledgments](#-acknowledgments)
-12. [Generative AI Use Disclosure](#-generative-ai-use-disclosure)
+1. TL;DR
+2. Background
+3. Data
+4. Model
+5. Sampling Setup
+6. Results
+7. Interpretation
+8. Reproducibility
+9. Limitations
+10. Citation
+11. Acknowledgments
+12. Generative AI Use Disclosure
 
 ---
 
 ## ⚡ TL;DR
 
-- 🎯 **Goal:** quantify whether **baseline serum NfL** is associated with faster motor deterioration in Parkinson's disease (PD), measured with the **MDS-UPDRS Part III** scale.
-- 📊 **Data:** the **Parkinson's Progression Marker Initiative (PPMI)** cohort, restricted to patients with **≥ 3 clinic visits** (**13,120 longitudinal observations**).
-- 🧮 **Method:** a **Bayesian linear mixed-effects model** (random intercept + random slope, correlated via a Cholesky-parameterized LKJ prior) fitted with **PyMC** and the **NUTS** sampler.
-- ✅ **Result:** the **NfL × time interaction** ($\beta_5$) is **positive** with a 95% HDI that excludes zero: **0.308 [0.097, 0.515]**. Patients with higher baseline NfL show **faster motor progression**.
-- 🔁 **Convergence:** $\hat{R}$ equal to 1.00 or 1.01 for all fixed effects, with high ESS.
+- 🎯 **Goal:** evaluate whether **baseline serum NfL** is associated with faster longitudinal motor deterioration in Parkinson's disease (PD), measured with the **MDS-UPDRS Part III** scale (H1), and test whether hierarchical **partial pooling** outperforms independent patient-level regressions (**no-pooling**) out of sample (H2).
+- 📊 **Data:** the **Parkinson's Progression Markers Initiative (PPMI)** cohort; genetic consensus release 20251025), strictly filtered to serum NfL measurements across **1,189 patients** and **5,693 longitudinal observations** (up to 6.50 years of follow-up), retaining patients with 1 or 2 visits via partial pooling.
+- 🧮 **Method:** a **Bayesian linear mixed-effects model** (correlated random intercept + random slope via a non-centered Cholesky LKJ prior) adjusting for baseline age, sex, **ON/OFF dopaminergic medication state**, **APOE ε4**, and **GBA** carrier status, fitted with **PyMC 6.0.1** and **NUTS**.
+- ✅ **Result (H1):** the **time × NfL interaction** ($\beta_5$) is positive with a 95% highest density interval (HDI) excluding zero: **0.287 [0.044, 0.539]**, posterior probability **$P(\beta_5 > 0) = 0.988$**.
+- 📉 **Result (H2):** in held-out final-visit validation, hierarchical partial pooling reduced **RMSE by 33.5%** overall (**6.90 vs. 10.37**, $n = 1,052$) and by **58.7%** in patients with only 3 visits (**5.24 vs. 12.67**, $n = 201$).
+- 🔁 **Convergence:** $\hat{R} \le 1.01$ for all monitored parameters, **0 divergent transitions**, bulk ESS $\ge 582$ (tail ESS $\ge 1,016$), and max MCSE/SD of **4.16%** ($< 5\%$).
 
 ---
 
 ## 🔬 Background
 
-Parkinson's disease is a clinically heterogeneous neurodegenerative disorder with **motor** (tremor, bradykinesia, postural instability) and **non-motor** symptoms (loss of smell, constipation, depression, blood-pressure changes). Motor severity is usually assessed with the **MDS-UPDRS Part III**, a clinician-rated scale that is inherently subjective, which complicates **prognosis** and **clinical trial design**.
+Parkinson's disease (PD) is a progressive and clinically heterogeneous neurodegenerative disorder characterized by the loss of dopaminergic neurons in the substantia nigra pars compacta and the accumulation of misfolded $\alpha$-synuclein into Lewy bodies. Motor severity is routinely assessed using the **MDS-UPDRS Part III**, a clinician-rated scale that is inherently subjective and sensitive to symptomatic dopaminergic therapy (**ON/OFF medication states**), which complicates prognosis and clinical trial design.
 
-**Neurofilament light chain (NfL)** is a structural protein of large-caliber myelinated axons. It is released into the CSF and eventually reaches the bloodstream when axonal damage occurs, which makes **blood NfL** a minimally invasive marker of neurodegeneration. NfL is *not* specific to PD (it also rises in Alzheimer's disease, FTD, and ALS), but it is promising as a **prognostic** marker of disease progression.
+**Neurofilament light chain (NfL)** is expressed in large-caliber myelinated axons and is released into the cerebrospinal fluid (CSF) and bloodstream in association with axonal injury and neurodegeneration. Because blood and CSF NfL levels are strongly correlated, **serum NfL** provides a minimally invasive proxy for tracking neurodegeneration.
 
-Because age, sex and genetics can also shift NfL levels, the model adjusts for **age** and **sex**, and the data pipeline also considers **APOE ε4** carrier status and **GBA** mutations.
+To avoid attributing NfL variations solely to PD progression, the model jointly adjusts for **baseline age**, **sex**, **ON/OFF medication state**, and genetic markers (**APOE ε4** and **GBA** mutation carrier status).
 
-<img width="695" height="300" alt="nfl_csf_plasma" src="https://github.com/user-attachments/assets/ee5dd82d-90c4-4dca-9b29-f71aa72a813f" />
 <p align="center">
   <img src="docs/figures/nfl_csf_plasma.png" width="70%">
   <br>
@@ -65,32 +65,46 @@ Because age, sex and genetics can also shift NfL levels, the model adjusts for *
 
 | Item | Description |
 |---|---|
-| **Source** | [Parkinson's Progression Marker Initiative (PPMI)](https://www.ppmi-info.org/) |
-| **Design** | Longitudinal, observational, multi-visit cohort |
+| **Source** | [Parkinson's Progression Markers Initiative (PPMI)](https://www.ppmi-info.org/) |
+| **Design** | Longitudinal, observational, multi-visit cohort (no $\ge 3$ visits exclusion filter) |
 | **Outcome** | MDS-UPDRS Part III motor score |
-| **Key predictor** | Baseline serum NfL (log₂-transformed, mean-centered) |
-| **Covariates** | Age (mean-centered), sex, APOE ε4 carrier status (binary), GBA mutation status |
-| **Inclusion criterion** | ≥ 3 clinic visits per patient |
-| **Final sample** | **13,120** longitudinal observations |
+| **Key predictor** | Baseline serum NfL (strictly serum, pg/mL; $\log_2$-transformed, mean-centered) |
+| **Covariates** | Baseline age (mean-centered), sex, ON/OFF medication state, APOE ε4 carrier status, GBA mutation carrier status |
+| **Final sample** | **1,189 patients** · **5,693 longitudinal observations** (9 with 1 visit, 128 with 2 visits, 1,052 with $\ge 3$ visits) |
+
+### Cohort Summary ($N = 1,189$)
+
+| Variable | Summary |
+|---|---:|
+| Patients ($N$) | 1,189 |
+| Total longitudinal observations | 5,693 |
+| Visits per patient, median (IQR) | 5.00 (3.00–6.00) |
+| Follow-up duration (years), median (IQR) | 3.00 (1.30–5.00) |
+| Baseline age (years), mean ± SD | 62.19 ± 9.50 |
+| Sex, male $n$ (%) | 667 (56.1%) |
+| APOE ε4 carriers, $n$ (%) | 262 (22.0%) |
+| GBA mutation carriers, $n$ (%) | 227 (19.1%) |
+| Observations in ON medication state, $n$ (%) | 1,543 (27.1%) |
+| Baseline serum NfL (pg/mL), median (IQR) | 11.70 (8.65–16.00) |
+| Baseline MDS-UPDRS Part III, mean ± SD | 12.66 ± 12.46 |
 
 ### Preprocessing
 
-- **Log₂ transform** of NfL, because its distribution is strongly right-skewed.
-- **Mean-centering** of continuous variables (age and log₂ baseline NfL), which makes the units comparable and improves MCMC sampling efficiency.
-- **Binarization** of APOE ε4 status (carrier vs. non-carrier).
-- **Time** $t_{ij}$ is measured in **years since the first visit**.
+- **Strict serum filtering:** biospecimen records are filtered exclusively to serum NfL (`pg/mL`), averaging technical replicates within the same visit.
+- **$\log_2$ transform** of baseline serum NfL, so a 1-unit increase corresponds to a doubling of concentration.
+- **Mean-centering** of continuous predictors (baseline age and $\log_2$ baseline serum NfL) to improve MCMC sampling geometry.
+- **Binarization** of APOE ε4 status, GBA pathogenic variant carrier status (e.g., N409S, L483P), and medication state (`1` = ON medication, `0` = OFF/untreated).
+- **Time** $t_{ij}$ is measured in **years since the baseline visit** (up to 6.50 years).
 
 > ⚠️ **PPMI data is not redistributed in this repository.** Access must be requested directly from PPMI under their data use agreement.
 
-
-<img width="2400" height="1650" alt="spaghetti_plot_hito1_real" src="https://github.com/user-attachments/assets/159d1f34-48a9-4b92-8273-aaa62bccd95b" />
 <p align="center">
   <img src="docs/figures/spaghetti_plot_hito1_real.png" width="70%">
   <br>
-  <em>Figure 2. Spaghetti plot of individual MDS-UPDRS Part III trajectories against age at clinical visit in the PPMI cohort.</em>
+  <em>Figure 2. Spaghetti plot of individual MDS-UPDRS Part III trajectories over time since baseline visit in the PPMI cohort, grouped by baseline serum NfL quartiles.</em>
 </p>
 
-The plot shows how noisy and heterogeneous patient trajectories are, which is exactly why a **random-effects** formulation is appropriate.
+The trajectories illustrate substantial inter-patient variability, supporting a hierarchical **random-effects** formulation.
 
 ---
 
@@ -103,24 +117,35 @@ y_{ij} \sim \mathcal{N}(\mu_{ij}, \sigma^2)
 $$
 
 $$
-\mu_{ij} = (\beta_0 + u_{0i}) + (\beta_1 + u_{1i})\,t_{ij} + \beta_2\,\text{Age}_i + \beta_3\,\text{Sex}_i + \beta_4\,\text{NfL}_{i,0} + \beta_5\,(t_{ij} \times \text{NfL}_{i,0})
+\mu_{ij} = (\beta_0 + u_{0i}) + (\beta_1 + u_{1i})\,t_{ij} + \beta_2\,\text{Age}_i + \beta_3\,\text{Sex}_i + \beta_4\,\text{NfL}_{i,0} + \beta_5\,(t_{ij} \times \text{NfL}_{i,0}) + \beta_6\,\text{MedON}_{ij} + \beta_7\,\text{APOE}_i + \beta_8\,\text{GBA}_i
 $$
 
 | Parameter | Meaning |
 |---|---|
 | $\beta_0$ | Population intercept (baseline motor score) |
-| $\beta_1$ | Population-level progression rate (UPDRS points / year) |
-| $\beta_2$ | Effect of age |
-| $\beta_3$ | Effect of sex |
-| $\beta_4$ | Effect of baseline NfL (log₂, centered) on baseline motor score |
-| **$\beta_5$** | **NfL × time interaction: how much baseline NfL accelerates motor decline** ⭐ |
-| $u_{0i}, u_{1i}$ | Patient-specific random intercept and random slope (correlated) |
+| $\beta_1$ | Population-level annual progression rate (MDS-UPDRS III points / year) |
+| $\beta_2$ | Effect of baseline age (mean-centered) |
+| $\beta_3$ | Effect of sex (male vs. female) |
+| $\beta_4$ | Effect of baseline serum NfL ($\log_2$, mean-centered) on baseline motor score |
+| **$\beta_5$** | **Time × NfL interaction: change in annual motor progression slope per doubling of baseline NfL** ⭐ |
+| $\beta_6$ | Effect of ON dopaminergic medication state |
+| $\beta_7$ | Effect of APOE ε4 carrier status |
+| $\beta_8$ | Effect of GBA mutation carrier status |
+| $u_{0i}, u_{1i}$ | Correlated patient-specific random intercept and random slope |
+| $\sigma$ | Residual observation noise standard deviation |
 
-### Priors and regularization
+### Priors and Hierarchy
 
-- **Fixed effects** $\beta_1 \dots \beta_5$: weakly informative $\mathcal{N}(0, 5)$.
-- **Intercept** $\beta_0$: centered at **20.0**.
-- **Random effects covariance:** **Cholesky parameterization** with an **LKJ prior** ($\eta = 2.0$), which regularizes the covariance matrix and helps avoid convergence problems.
+- **Intercept** $\beta_0$: $\mathcal{N}(20.0, 10.0^2)$ (mean 20.0, SD 10.0).
+- **Fixed effects** $\beta_1 \dots \beta_8$: weakly informative $\mathcal{N}(0.0, 5.0^2)$ (mean 0.0, SD 5.0).
+- **Random-effects covariance:** non-centered Cholesky parameterization using an **LKJ correlation prior** ($\eta = 2.0$) with **$\text{Exponential}(1.0)$** priors for both random-effect SDs.
+- **Residual SD** $\sigma$: $\text{Exponential}(1.0)$.
+
+<p align="center">
+  <img src="graphics/DAG.png" width="85%">
+  <br>
+  <em>Figure 3. Directed Acyclic Graph (DAG) of the Bayesian hierarchical mixed-effects model, illustrating observed visit- and patient-level covariates, correlated random effects, and population-level priors.</em>
+</p>
 
 ---
 
@@ -128,125 +153,113 @@ $$
 
 | Setting | Value |
 |---|---|
-| Library | **PyMC** |
-| Sampler | **NUTS** (No-U-Turn Sampler, a Hamiltonian Monte Carlo variant) |
+| Python | **3.13.14** |
+| Libraries | **PyMC 6.0.1**, **ArviZ 1.1.0**, **Pandas 2.2.3**, **NumPy 2.4.4**, **Matplotlib 3.10.6** |
+| Sampler | **NUTS** (No-U-Turn Sampler, Hamiltonian Monte Carlo) |
 | Chains | 4 independent chains |
-| Warm-up (tuning) | 1,500 iterations per chain |
-| Sampling draws | 2,000 per chain |
+| Warm-up (tuning) | **2,000** iterations per chain |
+| Sampling draws | **2,000** per chain |
 | Total posterior samples | **8,000** |
-| Target acceptance rate | **0.95** (to avoid divergent transitions) |
-
-Supporting libraries: **Pandas** and **NumPy** for data handling and transformation.
+| Target acceptance rate | **0.95** |
+| Random seed | **42** |
 
 ---
 
 ## 📈 Results
 
-### ✅ Convergence diagnostics
+### ✅ Convergence Diagnostics
 
-All fixed-effect parameters converged: $\hat{R}$ values of **1.00–1.01**, high **bulk and tail ESS**, and low **MCSE**.
+All monitored parameters converged with **0 divergent transitions**, $\hat{R} \le 1.01$, bulk ESS $\ge 582$ (tail ESS $\ge 1,016$), and MCSE $< 4.16\%$ of the corresponding posterior SDs (all $< 5\%$).
 
-**Table 1. MCMC diagnostics for fixed-effects parameters**
+**Table 1. MCMC diagnostics for fixed effects and residual SD**
 
-| Parameter | | Mean | SD | 95% HDI | ESS | $\hat{R}$ |
+| Parameter | | Mean | SD | 95% HDI | ESS (bulk) | $\hat{R}$ |
 |---|---|---:|---:|---:|---:|---:|
-| $\beta_0$ | Intercept | 10.78 | 0.44 | [10.0, 11.0] | 640 | 1.01 |
-| $\beta_1$ | Time | 1.136 | 0.093 | [0.99, 1.30] | 1141 | 1.00 |
-| $\beta_2$ | Age | −0.066 | 0.039 | [−0.13, −0.005] | 373 | 1.01 |
-| $\beta_3$ | Sex | 1.67 | 0.57 | [0.76, 2.60] | 619 | 1.00 |
-| $\beta_4$ | NfL₀ | 1.32 | 0.48 | [0.55, 2.10] | 480 | 1.01 |
-| **$\beta_5$** | **Interaction (NfL × time)** | **0.308** | **0.107** | **[0.097, 0.515]** | **1147** | **1.00** |
+| $\beta_0$ | Intercept | 12.640 | 0.606 | [11.461, 13.805] | 584 | 1.00 |
+| $\beta_1$ | Time | 1.379 | 0.091 | [1.205, 1.555] | 3366 | 1.00 |
+| $\beta_2$ | Age | −0.069 | 0.050 | [−0.170, 0.025] | 661 | 1.01 |
+| $\beta_3$ | Sex | 1.940 | 0.728 | [0.557, 3.384] | 662 | 1.01 |
+| $\beta_4$ | NfL₀ | 3.504 | 0.659 | [2.267, 4.855] | 610 | 1.01 |
+| **$\beta_5$** | **Time × NfL₀** | **0.287** | **0.127** | **[0.044, 0.539]** | **2883** | **1.00** |
+| $\beta_6$ | Med ON | −5.783 | 0.211 | [−6.197, −5.373] | 10148 | 1.00 |
+| $\beta_7$ | APOE ε4 | 0.181 | 0.852 | [−1.433, 1.906] | 647 | 1.01 |
+| $\beta_8$ | GBA | −2.077 | 0.886 | [−3.783, −0.347] | 582 | 1.01 |
+| $\sigma$ | Residual SD | 5.252 | 0.061 | [5.139, 5.378] | 5025 | 1.00 |
 
-### 📉 Motor progression trajectories
+### 📉 Motor Progression Trajectories & Fixed Effects (H1)
 
-<img width="4200" height="1560" alt="bayesian_stratification_panel" src="https://github.com/user-attachments/assets/139f8605-20cb-4bda-bbde-0f057ec48d10" />
 <p align="center">
   <img src="docs/figures/bayesian_stratification_panel.png" width="95%">
   <br>
-  <em>Figure 3. Posterior predictive motor progression trajectories by baseline NfL percentiles (A) and 95% HDI forest plot of fixed-effect parameters (B).</em>
+  <em>Figure 4. Posterior predictive motor progression trajectories by baseline serum NfL percentiles (A) and 95% HDI forest plot of fixed-effect parameters (B).</em>
 </p>
 
-### 🎯 The key parameter: $\beta_5$
+### 🎯 The Key Parameter: $\beta_5$
 
-<img width="2700" height="1500" alt="beta5_posterior_real" src="https://github.com/user-attachments/assets/5b4369de-f860-449b-b094-132b94f74794" />
 <p align="center">
   <img src="docs/figures/beta5_posterior_real.png" width="70%">
   <br>
-  <em>Figure 4. Posterior distribution of the interaction parameter (β₅) confirming the acceleration of motor decline driven by baseline NfL.</em>
+  <em>Figure 5. Posterior distribution of the interaction parameter ($\beta_5$), showing the posterior mean, 95% HDI, and posterior probability $P(\beta_5 > 0) = 0.9876$.</em>
 </p>
 
 | Quantity | Estimate |
-|---|---|
-| Posterior mean of $\beta_5$ | **0.308** |
-| 95% HDI | **[0.097, 0.515]** (entirely positive, excludes 0) |
-| Mean progression rate $\beta_1$ | **1.136** UPDRS-III points per year |
+|---|---:|
+| Posterior mean of $\beta_5$ | **0.287** points/year per $\log_2$ NfL |
+| 95% HDI of $\beta_5$ | **[0.044, 0.539]** (excludes 0) |
+| Posterior probability $P(\beta_5 > 0)$ | **0.988** (98.76%) |
+| Mean progression rate $\beta_1$ | **1.379** MDS-UPDRS III points/year |
+
+### 🧪 Partial Pooling vs. No-Pooling Validation (H2)
+
+Out-of-sample evaluation was performed by holding out the final visit of every participant with $\ge 3$ visits ($n = 1,052$), refitting the hierarchical model on the remaining observations, and comparing predictions against independent patient-level OLS regressions (no-pooling):
+
+| Subgroup | $n$ | Partial Pooling (RMSE / MAE) | No-Pooling OLS (RMSE / MAE) | RMSE Improvement |
+|---|---:|---:|---:|---:|
+| All patients ($\ge 3$ visits) | 1,052 | **6.90 / 4.90** | 10.37 / 6.71 | **−33.5%** |
+| Few visits ($= 3$ visits, 2 in train) | 201 | **5.24 / 3.71** | 12.67 / 6.49 | **−58.7%** |
+| Multiple visits ($\ge 4$ visits) | 851 | **7.24 / 5.18** | 9.74 / 6.76 | **−25.7%** |
 
 ---
 
 ## 💡 Interpretation
 
-- The **95% HDI of $\beta_5$ is entirely above zero**, so the data support that a **higher baseline NfL is associated with a steeper increase in MDS-UPDRS Part III scores over time**.
-- Patients with baseline NfL above the cohort mean follow a **steeper motor decline curve** than the average patient, over and above the average yearly progression ($\beta_1$).
-- The model **adjusts for age and sex**, so the NfL effect is not simply reflecting those factors.
+- **Baseline NfL association:** the 95% HDI of $\beta_5$ lies entirely above zero ($P(\beta_5 > 0) = 0.988$), supporting an association between higher baseline serum NfL and steeper annual MDS-UPDRS Part III worsening even after adjusting for ON-medication state and APOE/GBA genotypes.
+- **Medication & genetic covariates:** the large negative posterior estimate for ON medication ($\beta_6 = -5.783$) reflects symptomatic dopaminergic relief and underscores the need to control for ON/OFF state. The negative baseline offset for GBA carriers ($\beta_8 = -2.077$) reflects the composition of the PPMI genetic cohort, which enrolls both symptomatic and unaffected mutation carriers with minimal baseline motor deficits.
+- **Value of partial pooling:** shrinking noisy patient-specific slopes toward the population trajectory substantially reduces out-of-sample error in unequal follow-up cohorts, especially in patients with short follow-up.
 - **Clinical relevance:**
-  - 🧑‍⚕️ **Patient stratification:** identifying who is likely to progress faster, enabling better planning for clinicians and patients.
-  - 🧪 **Clinical trials:** better separation of treatment and control arms, reducing the masking effect of PD heterogeneity.
-  - 🩸 **Practicality:** blood sampling is far less invasive than lumbar puncture, and blood and CSF NfL are strongly correlated.
+  - 🧑‍⚕️ **Patient stratification:** helps identify individuals at higher risk of faster motor worsening for clinical planning.
+  - 🧪 **Clinical trials:** baseline serum NfL stratification can help balance treatment and control arms against PD progression heterogeneity.
+  - 🩸 **Practicality:** serum sampling is far less invasive than lumbar puncture and strongly correlates with CSF NfL.
 
 ---
 
-
 ## 🔁 Reproducibility
 
-- Fixed model specification, priors and sampler configuration are documented above.
-- Convergence is verified with $\hat{R}$, bulk/tail ESS and MCSE.
-- Setting a **random seed** in the sampling call is recommended to reproduce exact draws.
-- The raw PPMI data must be obtained independently, since it cannot be redistributed.
+- Exact software versions (**Python 3.13.14**, **PyMC 6.0.1**, **ArviZ 1.1.0**, **Pandas 2.2.3**, **NumPy 2.4.4**, **Matplotlib 3.10.6**), model priors, and NUTS configuration are documented above.
+- Sampling uses a fixed random seed (`random_seed=42`) and diagnostics are checked via $\hat{R}$, bulk/tail ESS, MCSE/SD, and divergent transitions.
+- Raw PPMI CSV files must be obtained directly from PPMI under their data use agreement.
 
 ---
 
 ## ⚠️ Limitations
 
-- 🔗 **Association, not causation:** the model shows that baseline NfL is associated with faster motor decline, not that it causes it.
-- 🧬 NfL is **not disease-specific**: it also rises in Alzheimer's disease, FTD and ALS, so it is not a standalone diagnostic tool for PD.
-- 📏 The MDS-UPDRS Part III outcome keeps some **inter-rater subjectivity**, even though NfL itself is an objective measurement.
-- 📐 The model is a **linear** progression model; non-linear trajectories are not captured.
+- 🔗 **Association, not causation:** observational cohort data support prognostic association rather than causal inference.
+- 🩸 **Baseline biomarker only:** the model uses baseline serum NfL rather than repeated longitudinal NfL measurements over time.
+- 🧬 **Non-specificity:** NfL rises in other neurodegenerative conditions and is not a standalone diagnostic biomarker for PD.
+- 📏 **Clinical scale & unmodeled covariates:** MDS-UPDRS Part III retains inter-rater subjectivity, and additional covariates such as levodopa equivalent daily dose (LEDD) and disease subtype were not modeled here.
+- 📐 **Linear trajectories:** progression is modeled linearly over time; non-linear motor trajectories are not captured.
 
 ---
 
 ## 📚 Citation
 
-If you use this work, please cite it (update with the final reference once published):
+If you use this work, please cite it:
 
 ```bibtex
 @misc{vidalcuadrado_nfl_pd,
   author       = {Vidal Cuadrado, Ricardo},
   title        = {Longitudinal Modeling of Motor Progression in Parkinson's Disease
-                  and Serum NfL Using Bayesian Multilevel Models},
-  howpublished = {\url{https://github.com/ricvidaal/nfl_biomarker_mcmc}},
+                  Using Baseline Serum NfL and Bayesian Multilevel Models},
+  howpublished = {\url{[https://github.com/ricvidaal/bayes-nfl-parkinson](https://github.com/ricvidaal/bayes-nfl-parkinson)}},
   note         = {Universidad San Pablo CEU, Madrid, Spain}
 }
-```
-
----
-
-## 🙏 Acknowledgments
-
-- To the **Parkinson's Progression Marker Initiative (PPMI)** for providing access to the dataset, as well as information about the initiative, how the data were collected, and their scope.
-- To my project advisor, **Juan Balsa**, for his availability and valuable assistance.
-
----
-
-## 🤖 Generative AI Use Disclosure
-
-- **Open Evidence:** used to obtain summarized and accessible information from the medical literature and to answer specific questions about parts of the project.
-- **Gemini:** used to translate specific phrases into English and to paraphrase certain parts of the paper to improve grammar and spelling.
-- **Claude:** used to generate some parts of the code and to obtain information about certain PyMC functions.
-
----
-
-<div align="center">
-
-⭐ If you find this project useful, consider starring the repository.
-
-</div>
